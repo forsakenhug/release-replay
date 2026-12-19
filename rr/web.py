@@ -15,7 +15,7 @@ def badge(state):
     return '<span class="badge '+esc(state)+'">'+esc(labels.get(state,state))+'</span>'
 
 
-def render(rows, project=""):
+def render(rows, project="", discoveries=()):
     options="".join(f'<option{" selected" if x==project else ""} value="{esc(x)}">{esc(x)}</option>'
                     for x in sorted({row["artifact"]["project"] for row in rows}))
     visible=[r for r in rows if not project or r["artifact"]["project"]==project]
@@ -48,6 +48,14 @@ def render(rows, project=""):
         card+=f'<p>{keys[0]["passing"]}/{keys[0]["total"]} passing on {esc(keys[0]["engine"])} • imported evidence.</p>' if keys else '<p class="muted">No linked Focus Trail report.</p>'
         cards.append(card+'</article>')
     card_html="".join(cards) or '<p class="empty">No artifacts here yet. Import an installer preflight to begin.</p>'
+    inbox=[]
+    scanned={(r["artifact"]["project"],r["artifact"]["sha256"]) for r in visible}
+    for candidate in discoveries:
+        if project and candidate["project"]!=project:
+            continue
+        state="Exact digest inspected" if (candidate["project"],candidate["sha256"]) in scanned else "Awaiting inspection"
+        inbox.append(f'<li><strong>{esc(candidate["repository"])}</strong> {esc(candidate["tag"])} • {esc(candidate["asset"])} • {esc(state)}</li>')
+    inbox_html='<section class="release"><h2>Discovered releases</h2><ul>'+"".join(inbox)+'</ul></section>' if inbox else ""
     count=len(visible)
     projects=len({r["artifact"]["project"] for r in visible})
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -74,7 +82,7 @@ def render(rows, project=""):
     <section class="metrics" aria-label="Portfolio summary"><div><strong>{projects}</strong>Projects</div><div><strong>{count}</strong>Artifact revisions</div>
     <div><strong>{passing}</strong>Preflights passed</div><div><strong>{runs}</strong>With lifecycle evidence</div></section>
     <form method="get" action="/" class="filter"><label for="project">Project</label><select name="project" id="project"><option value="">All projects</option>{options}</select><button type="submit">Filter</button></form>
-    {card_html}<footer>Preflight is not an installation test. Imported receipts are statements from their source, not independent attestations. Export from <a href="/api/portfolio">JSON portfolio</a>.</footer>
+    {inbox_html}{card_html}<footer>Preflight is not an installation test. Imported receipts are statements from their source, not independent attestations. Export from <a href="/api/portfolio">JSON portfolio</a>.</footer>
     </main></body></html>'''
 
 
@@ -86,16 +94,16 @@ def handler_for(db):
                 self.send_error(421)
                 return
             endpoint=urlsplit(self.path)
-            if endpoint.path not in ("/","/api/portfolio"):
+            if endpoint.path not in ("/","/api/portfolio","/api/discoveries"):
                 self.send_error(404)
                 return
             rows=db.portfolio()
-            if endpoint.path=="/api/portfolio":
+            if endpoint.path in ("/api/portfolio","/api/discoveries"):
                 kind="application/json; charset=utf-8"
-                body=json.dumps(rows)
+                body=json.dumps(rows if endpoint.path=="/api/portfolio" else db.discoveries())
             else:
                 kind="text/html; charset=utf-8"
-                body=render(rows,parse_qs(endpoint.query).get("project",[""])[0])
+                body=render(rows,parse_qs(endpoint.query).get("project",[""])[0],db.discoveries())
             payload=body.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type",kind)

@@ -23,6 +23,10 @@ def main():
     keyboard.add_argument("--project",required=True)
     keyboard.add_argument("--version",required=True)
     keyboard.add_argument("--sha256",required=True)
+    refresh=sub.add_parser("discover",help="find the latest stable release metadata without downloading an installer")
+    refresh.add_argument("--project",required=True)
+    refresh.add_argument("--repo",required=True)
+    refresh.add_argument("--asset",required=True)
     sub.add_parser("list",help="print the current portfolio")
     serve=sub.add_parser("serve",help="serve read-only dashboard on loopback")
     serve.add_argument("--port",type=int,default=4187)
@@ -32,6 +36,12 @@ def main():
         if args.action=="serve":
             from .web import serve_dashboard
             serve_dashboard(db,args.port)
+            return 0
+        if args.action=="discover":
+            from .github import discover
+            data=discover(args.project,args.repo,args.asset)
+            db.record_discovery(data)
+            print(json.dumps(data,indent=2))
             return 0
         if args.action=="list":
             print(json.dumps(db.portfolio(),indent=2))

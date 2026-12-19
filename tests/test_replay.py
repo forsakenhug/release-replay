@@ -10,6 +10,7 @@ from urllib.error import HTTPError
 from http.server import ThreadingHTTPServer
 from rr.evidence import inspect_artifact, validate_lifecycle, PHASES
 from rr.store import Ledger
+from rr.github import parse_release
 from rr.web import handler_for
 
 
@@ -95,6 +96,19 @@ class ReplayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"does not match"):
             self.db.link_keyboard("fixture","1.0","0"*64,report)
 
+    def test_discovery_is_not_a_preflight_and_requires_one_asset(self):
+        assets=[{"id":444,"name":"demo-v1.2.3-x64.exe","size":1000,"digest":"sha256:"+self.report["sha256"]}]
+        api={"id":22,"tag_name":"v1.2.3","draft":False,"prerelease":False,"assets":assets}
+        data=parse_release("sample","example/tool","demo-*-x64.exe",api)
+        self.db.record_discovery(data)
+        self.db.record_discovery(data)
+        self.assertEqual(len(self.db.discoveries()),1)
+        self.assertEqual(len(self.db.portfolio()),1)
+        with self.assertRaisesRegex(ValueError,"exactly one"):
+            parse_release("sample","example/tool","demo-*-x64.exe",{**api,"assets":assets+assets})
+        with self.assertRaisesRegex(ValueError,"stable"):
+            parse_release("sample","example/tool","demo-*-x64.exe",{**api,"draft":True})
+
     def test_live_http_filters_and_do_not_expose_receipts_on_other_hosts(self):
         self.db.record({**self.report,"project":"second","source":"<script>unsafe</script>"})
         with ThreadingHTTPServer(("127.0.0.1",0),handler_for(self.db)) as server:
@@ -115,6 +129,7 @@ class ReplayTests(unittest.TestCase):
                 with self.assertRaises(HTTPError) as denied:
                     urlopen(Request(url+"/api/portfolio",headers={"Host":"example.org"}),timeout=3)
                 self.assertEqual(denied.exception.code,421)
+                denied.exception.close()
             finally:
                 server.shutdown()
                 thread.join()

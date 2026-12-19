@@ -21,6 +21,10 @@ class Ledger:
               CREATE TABLE IF NOT EXISTS keyboard(
                 id INTEGER PRIMARY KEY, project TEXT NOT NULL, version TEXT NOT NULL,
                 sha256 TEXT NOT NULL, summary TEXT NOT NULL);
+              CREATE TABLE IF NOT EXISTS discoveries(
+                project TEXT NOT NULL, repository TEXT NOT NULL, release_id INTEGER NOT NULL,
+                asset_id INTEGER NOT NULL, report TEXT NOT NULL,
+                PRIMARY KEY(project,repository,release_id,asset_id));
             """)
 
     def record(self, report):
@@ -64,6 +68,15 @@ class Ledger:
                 raise ValueError("keyboard report does not match a registered artifact revision")
             db.execute("INSERT INTO keyboard(project,version,sha256,summary) VALUES(?,?,?,?)",(*identity,json.dumps(summary)))
         return summary
+
+    def record_discovery(self, data):
+        keys=tuple(data[k] for k in ("project","repository","release_id","asset_id"))
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("INSERT OR REPLACE INTO discoveries VALUES(?,?,?,?,?)",(*keys,json.dumps(data)))
+
+    def discoveries(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            return [json.loads(row[0]) for row in db.execute("SELECT report FROM discoveries ORDER BY rowid DESC LIMIT 100")]
 
     def portfolio(self):
         with closing(sqlite3.connect(self.path)) as db:

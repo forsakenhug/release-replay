@@ -21,6 +21,16 @@ Open **http://127.0.0.1:4187** on the computer running the tool. Pick a project 
 
 Preflight exits **0** for a passing policy, **1** for a failed policy, **2** for invalid input/runtime error, and **3** for review or incomplete evidence. Read-only inspection does not declare an installer safe, run it, or prove the installed program's architecture. The PE value is the outer installer stub, not its payload.
 
+## Discover a candidate without downloading it
+
+The [GitHub releases API](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) supplies the latest stable tag. Discovery is a separate ledger entry: a matching asset is not yet approved or inspected.
+
+```sh
+python -m rr discover --project notepad-plus-plus --repo notepad-plus-plus/notepad-plus-plus --asset 'npp.*.Installer.x64.exe'
+```
+
+The pattern must match exactly one asset. You can rerun the command as part of your own schedule; it does not install, run, or automatically trust a newly discovered installer.
+
 ## Run a disposable Windows lifecycle
 
 The manual **Disposable Windows lifecycle** workflow uses a fresh GitHub-hosted runner with checkout credentials removed. The included Notepad++ recipe verifies two pinned vendor installers and their Authenticode publisher, then measures:
@@ -56,4 +66,4 @@ This is an operator-selected association, not proof the running browser app came
 python -m unittest discover -s tests -v
 ```
 
-Tests cover distinct revisions with the same version, evidence binding, signature policy, failure/no-run separation, rendering and real HTTP filters. To add a product, keep the read-only inspection path and add a reviewed worker recipe with its own checks. This first release does not yet auto-watch new tags, provision a Windows VM, or run user-supplied installers from the dashboard.
+Tests cover distinct revisions with the same version, evidence binding, signature policy, failure/no-run separation, rendering and real HTTP filters. To add a product, keep the read-only inspection path and add a reviewed worker recipe with its own checks. This first release does not include a continuously running release watcher, provision a Windows VM, or run user-supplied installers from the dashboard.
