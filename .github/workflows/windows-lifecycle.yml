@@ -1,0 +1,21 @@
+name: Disposable Windows lifecycle
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  notepad:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Run pinned Notepad++ install, launch, upgrade and uninstall
+        shell: pwsh
+        run: ./workers/notepad-lifecycle.ps1 -ReceiptPath (Join-Path $env:RUNNER_TEMP 'notepad-lifecycle.json')
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: notepad-lifecycle-receipt
+          path: ${{ runner.temp }}/notepad-lifecycle.json
+          if-no-files-found: error
